@@ -68,19 +68,12 @@ function playAction(name) {
 /* تحميل المجسم */
 const loader = new GLTFLoader();
 loader.setMeshoptDecoder(MeshoptDecoder);
-loader.load('assets/models/jasser-animated.glb?v=2026121002', (gltf) => {
+loader.load('assets/models/jasser-animated.glb?v=2026121004', (gltf) => {
   const model = gltf.scene;
 
-  // وضع الحجم على الأرض مثل الشخصيات الأصلية
+  // المجسم كما هو: لا نغيّر حجمه ولا أبعاده، فقط نرفع قدميه لمستوى الأرضية
   const box = new THREE.Box3().setFromObject(model);
-  const size = box.getSize(new THREE.Vector3());
-  const s = 1.6 / Math.max(size.y, 0.001);
-  model.scale.setScalar(s);
-  box.setFromObject(model);
   model.position.y -= box.min.y;
-  const center = box.getCenter(new THREE.Vector3());
-  model.position.x -= center.x;
-  model.position.z -= center.z;
 
   player.add(model);
 
@@ -105,22 +98,34 @@ loader.load('assets/models/jasser-animated.glb?v=2026121002', (gltf) => {
   loadingEl.textContent = 'تعذر تحميل المجسم — افتح صفحات الكونسول للمزيد';
 });
 
-/* أزرار تجربة الأنمات مباشرة */
+/* أزرار تجربة الأنمات مباشرة — الضغط مرة ثانية يلغي الوضع المفروض ويرجع للتحكم التلقائي */
 let forcedMode = null; // null = تلقائي حسب الحركة
-document.getElementById('bIdle').addEventListener('click', () => { forcedMode = 'idle'; playAction('idle'); });
-document.getElementById('bWalk').addEventListener('click', () => { forcedMode = 'walk'; playAction('walk'); });
-document.getElementById('bJog').addEventListener('click', () => { forcedMode = 'jog'; playAction('jog'); });
+function setForced(mode) {
+  forcedMode = (forcedMode === mode) ? null : mode;
+  if (forcedMode) playAction(forcedMode);
+}
+function clearForced() {
+  forcedMode = null;
+}
+document.getElementById('bIdle').addEventListener('click', () => setForced('idle'));
+document.getElementById('bWalk').addEventListener('click', () => setForced('walk'));
+document.getElementById('bJog').addEventListener('click', () => setForced('jog'));
 
-/* المدخلات: كيبورد */
+/* المدخلات: كيبورد — نستعمل e.code (مواضع فيزيائية) حتى تعمل WASD بلوحة عربية أيضاً */
 const keys = {};
+const MOVE_CODES = ['KeyW', 'KeyA', 'KeyS', 'KeyD', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'];
 window.addEventListener('keydown', (e) => {
-  if (['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key)) e.preventDefault();
-  keys[e.key.toLowerCase()] = true;
-  if (e.key === 'Shift') keys['shift'] = true;
+  if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(e.code)) e.preventDefault();
+  keys[e.code] = true;
+  if (MOVE_CODES.includes(e.code)) clearForced();
 });
 window.addEventListener('keyup', (e) => {
-  keys[e.key.toLowerCase()] = false;
-  if (e.key === 'Shift') keys['shift'] = false;
+  keys[e.code] = false;
+});
+window.addEventListener('blur', () => {
+  for (const k in keys) keys[k] = false;
+  joy.x = 0; joy.y = 0; joy.active = false;
+  stickEl.style.transform = 'translate(0px,0px)';
 });
 
 /* عصا تحكم لمسية (نصف أيسر) */
@@ -146,6 +151,7 @@ canvas.addEventListener('pointermove', (e) => {
     if (len > max) { dx = dx / len * max; dy = dy / len * max; }
     stickEl.style.transform = `translate(${dx}px,${dy}px)`;
     joy.x = dx / max; joy.y = dy / max;
+    if (Math.hypot(joy.x, joy.y) > 0.25) clearForced();
   } else if (camDrag.active && e.pointerId === camDrag.id) {
     camYaw -= (e.clientX - camDrag.x) * 0.006;
     camPitch = THREE.MathUtils.clamp(camPitch + (e.clientY - camDrag.y) * 0.004, -0.9, 1.1);
@@ -162,6 +168,7 @@ function endPointer(e) {
 }
 canvas.addEventListener('pointerup', endPointer);
 canvas.addEventListener('pointercancel', endPointer);
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 
 /* الكاميرا — منظور شخص ثالث */
 let camYaw = Math.PI;
@@ -183,22 +190,24 @@ function animate() {
   const dt = Math.min(clock.getDelta(), 0.05);
 
   let ix = joy.x, iz = joy.y;
-  if (keys['w'] || keys['arrowup']) iz -= 1;
-  if (keys['s'] || keys['arrowdown']) iz += 1;
-  if (keys['a'] || keys['arrowleft']) ix -= 1;
-  if (keys['d'] || keys['arrowright']) ix += 1;
+  if (keys['KeyW'] || keys['ArrowUp']) iz -= 1;
+  if (keys['KeyS'] || keys['ArrowDown']) iz += 1;
+  if (keys['KeyA'] || keys['ArrowLeft']) ix -= 1;
+  if (keys['KeyD'] || keys['ArrowRight']) ix += 1;
   const len = Math.hypot(ix, iz);
   if (len > 1) { ix /= len; iz /= len; }
 
-  const running = keys['shift'] || (forcedMode === 'jog' && len > 0.1);
-  const speed = running ? 5 : 2.4;
+  // سرعات تناسب حجم المجسم الأصلي (طوله وحدة واحدة)
+  const running = keys['ShiftLeft'] || keys['ShiftRight'] || Math.hypot(joy.x, joy.y) > 0.85;
+  const speed = running ? 1.6 : 0.8;
 
-  // حركة نسبة لاتجاه الكاميرا
-  const fwdX = -Math.sin(camYaw), fwdZ = -Math.cos(camYaw); // كاميرا خلف اللاعب: أمام = عكس اتجاه الكاميرا
+  /* الحركة نسبة لاتجاه الكاميرا:
+     أمام الكاميرا = (-sin(yaw), -cos(yaw)) ، ويمينها = (cos(yaw), -sin(yaw))
+     W يعني iz=-1 فيتحرك بعيداً عن الكاميرا للأمام */
   tmpTarget.set(
-    (Math.sin(camYaw) * -iz + Math.cos(camYaw) * ix),
+    Math.sin(camYaw) * iz + Math.cos(camYaw) * ix,
     0,
-    (Math.cos(camYaw) * -iz - Math.sin(camYaw) * ix)
+    Math.cos(camYaw) * iz - Math.sin(camYaw) * ix
   ).multiplyScalar(len > 0.05 ? speed : 0);
 
   const k = Math.min(1, dt * 10);
@@ -215,28 +224,28 @@ function animate() {
   }
 
   const curSpeed = Math.hypot(vel.x, vel.z);
-  if (curSpeed > 0.4) {
+  if (curSpeed > 0.15) {
     player.rotation.y = dampAngle(player.rotation.y, Math.atan2(vel.x, vel.z), 12, dt);
   }
 
   // اختيار الأنمة: تلقائي حسب السرعة، أو مفروض من الأزرار
   if (modelReady && mixer) {
     if (!forcedMode) {
-      if (curSpeed > 3.4 && actions.jog) playAction('jog');
-      else if (curSpeed > 0.4 && actions.walk) playAction('walk');
+      if (curSpeed > 1.1 && actions.jog) playAction('jog');
+      else if (curSpeed > 0.25 && actions.walk) playAction('walk');
       else playAction('idle');
     }
     mixer.update(dt);
   }
 
-  // الكاميرا خلف اللاعب (شخص ثالث)
-  const dist = 6.5;
+  // الكاميرا خلف اللاعب (شخص ثالث) — المجسم طوله وحدة واحدة كما هو في الملف
+  const dist = 2.4;
   const tx = player.position.x + Math.sin(camYaw) * Math.cos(camPitch) * dist;
   const tz = player.position.z + Math.cos(camYaw) * Math.cos(camPitch) * dist;
-  const ty = player.position.y + 1.6 + Math.sin(camPitch) * dist;
+  const ty = player.position.y + 0.7 + Math.sin(camPitch) * dist;
   tmpRight.set(tx, ty, tz);
   camera.position.lerp(tmpRight, 1 - Math.pow(0.0001, dt));
-  camera.lookAt(player.position.x, player.position.y + 1.3, player.position.z);
+  camera.lookAt(player.position.x, player.position.y + 0.55, player.position.z);
 
   renderer.render(scene, camera);
 }
