@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<title>تجربة مجسم جاسر — عالم فارغ</title>
+<script type="importmap">
+{
+  "imports": {
+    "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+    "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+  }
+}
+</script>
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin:0; height:100%; overflow:hidden; background:#0b0620; font-family:system-ui, Tahoma, sans-serif; touch-action:none; }
+  canvas { display:block; width:100%; height:100%; }
+  #hud {
+    position:fixed; top:12px; inset-inline:12px; z-index:10; display:flex; gap:8px; flex-wrap:wrap; align-items:center;
+    color:#fff; pointer-events:none;
+  }
+  #hud .box {
+    background:rgba(20,10,45,.75); border:1px solid rgba(150,180,255,.35); border-radius:12px;
+    padding:8px 12px; font-size:14px; font-weight:700;
+  }
+  #status { color:#7ee8ff; }
+  #btns { position:fixed; bottom:18px; inset-inline:0; z-index:10; display:flex; justify-content:center; gap:8px; flex-wrap:wrap; padding:0 10px; pointer-events:none; }
+  #btns button {
+    pointer-events:auto; font-family:inherit; font-weight:900; font-size:15px; border:0; border-radius:999px;
+    padding:12px 22px; min-height:48px; cursor:pointer; color:#12052e;
+    background:linear-gradient(135deg,#7ee8ff,#b388ff); box-shadow:0 6px 22px rgba(120,80,255,.5);
+  }
+  #btns button.active { outline:3px solid #fff; }
+  #btns button.ghost { background:rgba(255,255,255,.12); color:#fff; border:1px solid rgba(255,255,255,.4); box-shadow:none; }
+  #joy {
+    position:fixed; bottom:90px; inset-inline-start:22px; width:118px; height:118px; border-radius:50%; z-index:10;
+    background:radial-gradient(circle, rgba(90,60,180,.35), rgba(40,25,90,.55)); border:2px solid rgba(150,110,255,.45);
+  }
+  #stick {
+    position:absolute; top:50%; left:50%; width:52px; height:52px; margin:-26px 0 0 -26px; border-radius:50%;
+    background:radial-gradient(circle at 35% 30%, #b388ff, #6a3df0); box-shadow:0 4px 16px rgba(140,90,255,.6);
+  }
+  #hint {
+    position:fixed; bottom:74px; inset-inline:0; z-index:9; text-align:center; color:#cfc3f5; font-size:13px; pointer-events:none;
+    text-shadow:0 1px 6px #000;
+  }
+  #loading {
+    position:fixed; inset:0; z-index:20; display:flex; align-items:center; justify-content:center; flex-direction:column; gap:10px;
+    background:#0b0620; color:#e6dcff; font-weight:900; font-size:18px; text-align:center; padding:20px;
+  }
+  @media (pointer:fine) { #joy { display:none; } }
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+
+<div id="loading">جاري تحميل مجسم جاسر… 🐻</div>
+
+<div id="hud">
+  <div class="box">🐻 تجربة جاسر — عالم فارغ</div>
+  <div class="box">الحالة: <span id="status">…</span></div>
+</div>
+
+<div id="hint">WASD / الأسهم للحركة • Shift للجري • اسحب بالفأرة/اللمس لتدوير الكاميرا (شخص ثالث)</div>
+
+<div id="joy"><div id="stick"></div></div>
+
+<div id="btns">
+  <button id="bIdle" class="ghost">💤 خمول</button>
+  <button id="bWalk">🚶 مشي</button>
+  <button id="bJog">🏃 جري</button>
+</div>
+
+<script type="module" src="test.js?v=2026121002"></script>
+</body>
+</html>
